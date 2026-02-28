@@ -3,4 +3,5 @@ param(
 )
 
 $python = Join-Path $PSScriptRoot "..\.venv\bin\python.exe"
-& $python .\scripts\show_conflicts.py --limit $limit
+$runScript = Join-Path $PSScriptRoot "show_conflicts.py"
+& $python $runScript --limit $limit

@@ -65,19 +65,22 @@ DistReserve/
     templates/index.html
     static/style.css
   scripts/
+    monitor_failover.py
     run_registry.py
     run_server.py
     run_server_backup.py
     run_web.py
-    run_simulation.py
+    reset_agenda.py
+    reset_agenda.ps1
+    reset_conflicts.py
+    reset_conflicts.ps1
+    show_conflicts.py
+    show_conflicts.ps1
+    test_failover.ps1
     start_registry.ps1
     start_server.ps1
     start_server_backup.ps1
     start_web.ps1
-    run_simulation.ps1
-  tests/
-    test_booking_unit.py
-    test_concurrency.py
   requirements.txt
   .gitignore
 ```
@@ -95,7 +98,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-## 2) Subir componentes (3 terminais)
+## 2) Subir componentes (4 terminais)
 
 ### Terminal A - Registry
 
@@ -140,25 +143,31 @@ Observação: a UI web já sobe com `WEB_HOST=0.0.0.0` por padrão para aceitar 
 
 ---
 
-## Comandos de demo
+## Comandos úteis
 
-### Simulação concorrente (10 usuários)
-
-```powershell
-.\scripts\run_simulation.ps1 -users 10 -resourceId 1 -slot 09:00
-```
-
-### Simulação pesada (50 usuários)
+### Limpar agenda
 
 ```powershell
-.\scripts\run_simulation.ps1 -users 50 -resourceId 1 -slot 10:00
+.\scripts\reset_agenda.ps1
 ```
 
-Saída esperada (recurso com capacidade 1):
+### Limpar log de conflitos
 
-- `success_count: 1`
-- `failure_count: N-1`
-- `conflitos: N-1`
+```powershell
+.\scripts\reset_conflicts.ps1
+```
+
+### Mostrar conflitos (com servidor e horário)
+
+```powershell
+.\scripts\show_conflicts.ps1 -limit 15
+```
+
+### Monitorar failover (primário -> backup)
+
+```powershell
+.\scripts\test_failover.ps1 -timeout 90 -interval 1.5
+```
 
 ---
 
@@ -183,19 +192,6 @@ Resultado esperado para recurso com capacidade 1:
 - um dispositivo recebe sucesso;
 - o outro recebe conflito (`Horário indisponível`);
 - ao atualizar, a disponibilidade do slot permanece consistente (nunca negativa).
-
----
-
-## Testes
-
-```powershell
-python -m unittest discover -s tests -v
-```
-
-Inclui:
-
-- testes unitários básicos (`tests/test_booking_unit.py`)
-- teste de concorrência (`tests/test_concurrency.py`) validando 1 sucesso + conflitos no mesmo slot
 
 ---
 
@@ -249,8 +245,8 @@ Resultado esperado:
 - [ ] Dois usuários no mesmo slot simultâneo => 1 sucesso, 1 conflito
 - [ ] Disponibilidade nunca fica negativa
 - [ ] Se servidor cai, middleware aplica retry/circuit breaker e retorna erro controlado
-- [ ] Simulação concorrente imprime `success_count`/`failure_count`/`conflitos`
-- [ ] Testes `unittest` passam
+- [ ] `show_conflicts` exibe servidor + horário dos conflitos
+- [ ] `test_failover` detecta troca de primário para backup
 
 ---
 

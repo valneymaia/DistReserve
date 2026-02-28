@@ -1,2 +1,3 @@
 $python = Join-Path $PSScriptRoot "..\.venv\bin\python.exe"
-& $python .\scripts\reset_conflicts.py
+$runScript = Join-Path $PSScriptRoot "reset_conflicts.py"
+& $python $runScript

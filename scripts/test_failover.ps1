@@ -16,4 +16,5 @@ if ($killPrimary) {
 }
 
 $python = Join-Path $PSScriptRoot "..\.venv\bin\python.exe"
-& $python .\scripts\monitor_failover.py --timeout $timeout --interval $interval
+$runScript = Join-Path $PSScriptRoot "monitor_failover.py"
+& $python $runScript --timeout $timeout --interval $interval
