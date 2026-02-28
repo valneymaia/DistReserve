@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DistReserve | Agenda Distribuída</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <h1>DistReserve</h1>
+        <p>Sistema distribuído de agendamento em tempo real</p>
+      </header>
+
+      <section class="card filters">
+        <div class="field">
+          <label for="resource">Recurso</label>
+          <select id="resource" {% if not resources %}disabled{% endif %}>
+            {% for resource in resources %}
+            <option value="{{ resource.id }}">{{ resource.name }} (capacidade {{ resource.capacity }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="date">Data</label>
+          <input type="date" id="date" value="{{ today }}" />
+        </div>
+        <div class="field">
+          <label for="user">Usuário</label>
+          <input type="text" id="user" placeholder="Ex.: maria.silva" />
+        </div>
+        <button id="refreshBtn" class="btn secondary">Atualizar agenda</button>
+      </section>
+
+      {% if load_error %}
+      <section class="alert error">{{ load_error }}</section>
+      {% endif %}
+
+      <section class="card">
+        <div class="table-header">
+          <h2>Horários disponíveis</h2>
+          <span id="status" class="status">Carregando...</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Horário</th>
+              <th>Disponibilidade</th>
+              <th>Registrado por</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleBody"></tbody>
+        </table>
+      </section>
+
+      <section id="feedback" class="alert hidden"></section>
+    </main>
+
+    <script>
+      const resourceInput = document.getElementById("resource");
+      const dateInput = document.getElementById("date");
+      const userInput = document.getElementById("user");
+      const scheduleBody = document.getElementById("scheduleBody");
+      const feedback = document.getElementById("feedback");
+      const statusLabel = document.getElementById("status");
+      const refreshBtn = document.getElementById("refreshBtn");
+
+      function showFeedback(message, type = "success") {
+        feedback.textContent = message;
+        feedback.className = `alert ${type}`;
+      }
+
+      function clearFeedback() {
+        feedback.textContent = "";
+        feedback.className = "alert hidden";
+      }
+
+      function escapeHtml(value) {
+        return String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+      }
+
+      function rowTemplate(slot) {
+        const availableText = `${slot.available}/${slot.capacity}`;
+        const tagClass = slot.is_available ? "tag ok" : "tag blocked";
+        const usersText = slot.users && slot.users.length
+          ? slot.users.map((user) => escapeHtml(user)).join(", ")
+          : "—";
+        const button = slot.is_available
+          ? `<button class="btn book" data-slot="${slot.slot}">Agendar</button>`
+          : `<button class="btn disabled" disabled>Esgotado</button>`;
+
+        return `
+          <tr>
+            <td>${slot.slot}</td>
+            <td><span class="${tagClass}">${availableText}</span></td>
+            <td>${usersText}</td>
+            <td>${button}</td>
+          </tr>
+        `;
+      }
+
+      async function loadSchedule() {
+        clearFeedback();
+        statusLabel.textContent = "Atualizando...";
+        const resourceId = resourceInput.value;
+        const date = dateInput.value;
+
+        const resp = await fetch(`/api/schedule?resource_id=${resourceId}&date=${date}`);
+        const data = await resp.json();
+
+        if (!data.ok) {
+          scheduleBody.innerHTML = "";
+          statusLabel.textContent = "Falha";
+          showFeedback(data.error || "Erro ao carregar agenda", "error");
+          return;
+        }
+
+        scheduleBody.innerHTML = data.schedule.map(rowTemplate).join("");
+        statusLabel.textContent = `Atualizado em ${new Date().toLocaleTimeString("pt-BR")}`;
+      }
+
+      async function bookSlot(slot) {
+        const userId = userInput.value.trim();
+        if (!userId) {
+          showFeedback("Informe o usuário antes de agendar.", "error");
+          return;
+        }
+
+        const payload = {
+          resource_id: Number(resourceInput.value),
+          date: dateInput.value,
+          slot,
+          user_id: userId,
+        };
+
+        const resp = await fetch("/api/book", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+
+        if (data.ok) {
+          showFeedback(`Reserva confirmada para ${slot}.`, "success");
+        } else {
+          showFeedback(data.error || "Não foi possível concluir a reserva", "error");
+        }
+
+        await loadSchedule();
+      }
+
+      refreshBtn.addEventListener("click", loadSchedule);
+      resourceInput.addEventListener("change", loadSchedule);
+      dateInput.addEventListener("change", loadSchedule);
+
+      scheduleBody.addEventListener("click", (event) => {
+        const button = event.target.closest("button.book");
+        if (!button) {
+          return;
+        }
+        bookSlot(button.dataset.slot);
+      });
+
+      loadSchedule();
+      setInterval(loadSchedule, 8000);
+    </script>
+  </body>
+</html>
